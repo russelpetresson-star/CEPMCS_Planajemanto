@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Planejador Semanal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 960px;
+        }
+        .loading-overlay {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.8);
+            z-index: 10;
+        }
+        .edit-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+
+    <!-- Loading Indicator -->
+    <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="flex items-center space-x-2">
+            <svg class="animate-spin h-5 w-5 text-gray-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span>Carregando...</span>
+        </div>
+    </div>
+
+    <div class="container mx-auto bg-white rounded-xl shadow-lg p-6 sm:p-10 mb-8">
+        <h1 class="text-3xl sm:text-4xl font-bold text-center text-indigo-800 mb-2" id="main-title">Planejador de Aulas</h1>
+        <p class="text-center text-gray-500 mb-8" id="main-subtitle">Registre aqui os assuntos e atividades da semana.</p>
+
+        <!-- Toggle View Buttons -->
+        <div class="flex justify-center mb-6 space-x-4">
+            <button id="teacher-mode-btn" class="bg-indigo-600 text-white font-bold py-2 px-4 rounded-full shadow-md hover:bg-indigo-700 transition duration-300">Modo Professor</button>
+            <button id="student-mode-btn" class="bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded-full shadow-md hover:bg-gray-300 transition duration-300">Modo Aluno</button>
+        </div>
+
+        <!-- Teacher View Form -->
+        <div id="teacher-form" class="space-y-6">
+            <div class="mb-6 bg-gray-100 p-3 rounded-lg text-sm text-gray-600 border border-gray-200">
+                <p>Seu ID de Usuário (Compartilhe com seus alunos): <span id="user-id" class="font-mono break-all font-semibold text-gray-800"></span></p>
+            </div>
+            <form id="log-form" class="space-y-6">
+                <div>
+                    <label for="log-discipline" class="block text-gray-700 font-semibold mb-2">Disciplina:</label>
+                    <input type="text" id="log-discipline" placeholder="Ex: Matemática" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition duration-200">
+                </div>
+                <div>
+                    <label for="log-date" class="block text-gray-700 font-semibold mb-2">Semana de:</label>
+                    <input type="date" id="log-date" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition duration-200">
+                </div>
+                <div>
+                    <label for="log-topics" class="block text-gray-700 font-semibold mb-2">Assuntos Abordados:</label>
+                    <textarea id="log-topics" rows="4" placeholder="Ex: Divisibilidade, Múltiplos e Divisores" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition duration-200"></textarea>
+                </div>
+                <div>
+                    <label for="log-activities" class="block text-gray-700 font-semibold mb-2">Atividades e Tarefas:</label>
+                    <textarea id="log-activities" rows="4" placeholder="Ex: Exercícios do livro, Atividade em grupo" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition duration-200"></textarea>
+                </div>
+                <div class="flex space-x-4">
+                    <button type="submit" id="submit-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-lg transition duration-300 shadow-md hover:shadow-lg">
+                        Salvar Registro
+                    </button>
+                    <button type="button" id="cancel-btn" class="w-full bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-3 px-6 rounded-lg transition duration-300 shadow-md hover:shadow-lg hidden">
+                        Cancelar Edição
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Log list -->
+    <div class="container mx-auto">
+        <h2 class="text-2xl font-bold text-gray-700 mb-4" id="log-list-title">Registros Anteriores</h2>
+        
+        <!-- Filter for Student Mode -->
+        <div id="student-filters" class="hidden mb-6 flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-4">
+            <label for="discipline-filter" class="text-gray-700 font-semibold">Filtrar por Disciplina:</label>
+            <select id="discipline-filter" class="w-full sm:w-auto px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition duration-200">
+                <option value="">Todas as Disciplinas</option>
+            </select>
+        </div>
+
+        <div id="log-list" class="space-y-4">
+            <!-- Logs will be dynamically inserted here -->
+        </div>
+    </div>
+
+    <!-- Firebase Scripts -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, serverTimestamp, doc, deleteDoc, where, getDocs, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Firebase configuration and variables provided by the environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        // --- Variáveis do DOM ---
+        const mainTitle = document.getElementById('main-title');
+        const mainSubtitle = document.getElementById('main-subtitle');
+        const teacherForm = document.getElementById('teacher-form');
+        const studentFilters = document.getElementById('student-filters');
+        const disciplineFilter = document.getElementById('discipline-filter');
+        const logForm = document.getElementById('log-form');
+        const logList = document.getElementById('log-list');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const userIdDisplay = document.getElementById('user-id');
+        const teacherModeBtn = document.getElementById('teacher-mode-btn');
+        const studentModeBtn = document.getElementById('student-mode-btn');
+        const logListTitle = document.getElementById('log-list-title');
+        const submitBtn = document.getElementById('submit-btn');
+        const cancelBtn = document.getElementById('cancel-btn');
+        const logDisciplineInput = document.getElementById('log-discipline');
+        const logDateInput = document.getElementById('log-date');
+        const logTopicsInput = document.getElementById('log-topics');
+        const logActivitiesInput = document.getElementById('log-activities');
+
+        // --- Inicialização do Firebase ---
+        let db, auth, userId, unsubscribeFromLogs;
+        const COLLECTION_PATH = `artifacts/${appId}/public/data/weekly_logs`;
+        let editingLogId = null;
+
+        /**
+         * Inicializa o Firebase e a autenticação.
+         */
+        async function initializeFirebase() {
+            try {
+                loadingOverlay.classList.remove('hidden');
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        userIdDisplay.textContent = userId;
+                        toggleView('teacher');
+                    } else {
+                        console.error("No user signed in.");
+                    }
+                    loadingOverlay.classList.add('hidden');
+                });
+            } catch (error) {
+                console.error("Erro na inicialização do Firebase:", error);
+                loadingOverlay.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Alterna entre as vistas de professor e aluno.
+         * @param {string} mode - 'teacher' ou 'student'.
+         */
+        function toggleView(mode) {
+            if (unsubscribeFromLogs) {
+                unsubscribeFromLogs();
+            }
+
+            if (mode === 'teacher') {
+                mainTitle.textContent = "Planejador de Aulas";
+                mainSubtitle.textContent = "Registre aqui os assuntos e atividades da semana.";
+                teacherForm.classList.remove('hidden');
+                studentFilters.classList.add('hidden');
+                teacherModeBtn.classList.replace('bg-gray-200', 'bg-indigo-600');
+                teacherModeBtn.classList.replace('text-gray-800', 'text-white');
+                teacherModeBtn.classList.remove('hover:bg-gray-300');
+                teacherModeBtn.classList.add('hover:bg-indigo-700');
+                studentModeBtn.classList.replace('bg-indigo-600', 'bg-gray-200');
+                studentModeBtn.classList.replace('text-white', 'text-gray-800');
+                studentModeBtn.classList.remove('hover:bg-indigo-700');
+                studentModeBtn.classList.add('hover:bg-gray-300');
+                logListTitle.textContent = "Seus Registros";
+                setupFirestoreListener({ userId });
+                resetForm();
+            } else {
+                mainTitle.textContent = "Histórico de Aulas";
+                mainSubtitle.textContent = "Consulte aqui todos os registros semanais, organizados por professor.";
+                teacherForm.classList.add('hidden');
+                studentFilters.classList.remove('hidden');
+                studentModeBtn.classList.replace('bg-gray-200', 'bg-indigo-600');
+                studentModeBtn.classList.replace('text-gray-800', 'text-white');
+                studentModeBtn.classList.remove('hover:bg-gray-300');
+                studentModeBtn.classList.add('hover:bg-indigo-700');
+                teacherModeBtn.classList.replace('bg-indigo-600', 'bg-gray-200');
+                teacherModeBtn.classList.replace('text-white', 'text-gray-800');
+                teacherModeBtn.classList.remove('hover:bg-indigo-700');
+                teacherModeBtn.classList.add('hover:bg-gray-300');
+                logListTitle.textContent = "Histórico Completo de Aulas";
+                setupFirestoreListener({});
+                populateDisciplineFilter();
+            }
+        }
+
+        /**
+         * Popula o seletor de disciplinas com base nos dados do Firestore.
+         */
+        async function populateDisciplineFilter() {
+            try {
+                const querySnapshot = await getDocs(collection(db, COLLECTION_PATH));
+                const disciplines = new Set();
+                querySnapshot.forEach(doc => {
+                    const data = doc.data();
+                    if (data.discipline) {
+                        disciplines.add(data.discipline);
+                    }
+                });
+
+                disciplineFilter.innerHTML = '<option value="">Todas as Disciplinas</option>';
+                
+                Array.from(disciplines).sort().forEach(discipline => {
+                    const option = document.createElement('option');
+                    option.value = discipline;
+                    option.textContent = discipline;
+                    disciplineFilter.appendChild(option);
+                });
+
+            } catch (error) {
+                console.error("Erro ao popular filtro de disciplinas:", error);
+            }
+        }
+
+        /**
+         * Configura o listener do Firestore para receber atualizações em tempo real.
+         * @param {object} filters - Um objeto contendo os filtros { userId, discipline }.
+         */
+        function setupFirestoreListener(filters) {
+            if (!db) return;
+            
+            let logsQuery;
+            const constraints = [];
+            
+            if (filters.userId) {
+                constraints.push(where("userId", "==", filters.userId));
+            }
+            if (filters.discipline) {
+                constraints.push(where("discipline", "==", filters.discipline));
+            }
+
+            logsQuery = query(collection(db, COLLECTION_PATH), ...constraints);
+            
+            unsubscribeFromLogs = onSnapshot(logsQuery, (querySnapshot) => {
+                const logs = [];
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+                    logs.push({
+                        id: doc.id,
+                        ...data,
+                        timestamp: data.timestamp ? data.timestamp.toDate() : new Date(),
+                        isMyLog: data.userId === userId
+                    });
+                });
+
+                logs.sort((a, b) => b.timestamp - a.timestamp);
+                renderLogs(logs);
+            }, (error) => {
+                console.error("Erro ao ouvir os registros:", error);
+                logList.innerHTML = `<p class="text-red-500 text-center py-4">Ocorreu um erro ao carregar os registros.</p>`;
+            });
+        }
+
+        /**
+         * Renderiza os registros na lista.
+         * @param {Array} logs - A lista de objetos de registro.
+         */
+        function renderLogs(logs) {
+            logList.innerHTML = '';
+            if (logs.length === 0) {
+                logList.innerHTML = '<p class="text-gray-500 text-center py-4">Nenhum registro encontrado. Adicione o primeiro!</p>';
+                return;
+            }
+
+            logs.forEach(log => {
+                const showDeleteBtn = log.isMyLog; 
+                renderLogItem(log, logList, showDeleteBtn);
+            });
+        }
+
+        /**
+         * Renderiza um registro na lista HTML.
+         * @param {object} log - O objeto de registro do Firestore.
+         * @param {HTMLElement} parentElement - O elemento pai onde o item será inserido.
+         * @param {boolean} showDeleteBtn - Se o botão de exclusão deve ser mostrado.
+         */
+        function renderLogItem(log, parentElement, showDeleteBtn) {
+            const date = log.date;
+            const topics = log.topics;
+            const activities = log.activities;
+            const discipline = log.discipline;
+            const teacherId = log.userId;
+
+            const logItem = document.createElement('div');
+            logItem.classList.add('bg-white', 'p-6', 'rounded-xl', 'shadow-md', 'border', 'border-gray-200', 'flex', 'flex-col', 'space-y-4');
+            
+            const formattedDate = new Date(date + 'T00:00:00').toLocaleDateString('pt-BR', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric'
+            });
+            
+            // Botões de ação para o professor
+            const actionButtonsHtml = showDeleteBtn ? `
+                <div class="edit-buttons">
+                    <button class="edit-btn bg-gray-100 text-indigo-600 p-2 rounded-full hover:bg-gray-200 transition duration-200" data-id="${log.id}" title="Editar Registro">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path d="M13.586 3.586a2 2 0 112.828 2.828l-7.615 7.615A4 4 0 017 14.828V16h1.172a2 2 0 011.414.586l7.615-7.615a2 2 0 112.828 2.828L15.395 18H5a2 2 0 01-2-2v-5.615a4 4 0 01.586-2.828l7.615-7.615zM12 5.5l1.5 1.5-6.5 6.5-1.5-1.5 6.5-6.5z" clip-rule="evenodd" fill-rule="evenodd" />
+                        </svg>
+                    </button>
+                    <button class="delete-btn bg-red-100 text-red-600 p-2 rounded-full hover:bg-red-200 transition duration-200" data-id="${log.id}" title="Excluir Registro">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm6 0a1 1 0 11-2 0v6a1 1 0 112 0V8z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </div>
+            ` : '';
+
+            logItem.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-bold text-indigo-700">Semana de: ${formattedDate}</h3>
+                    ${actionButtonsHtml}
+                </div>
+                <div class="border-t border-gray-200 pt-4">
+                    <p class="font-semibold text-gray-700">Disciplina:</p>
+                    <p class="text-gray-600 whitespace-pre-wrap">${discipline}</p>
+                </div>
+                <div class="border-t border-gray-200 pt-4">
+                    <p class="font-semibold text-gray-700">Assuntos:</p>
+                    <p class="text-gray-600 whitespace-pre-wrap">${topics}</p>
+                </div>
+                <div class="border-t border-gray-200 pt-4">
+                    <p class="font-semibold text-gray-700">Atividades:</p>
+                    <p class="text-gray-600 whitespace-pre-wrap">${activities}</p>
+                </div>
+                <div class="border-t border-gray-200 pt-4 text-xs text-gray-400">
+                    ID do Professor: <span class="font-mono">${teacherId}</span>
+                </div>
+            `;
+            parentElement.appendChild(logItem);
+        }
+
+        /**
+         * Adiciona um novo registro ou salva a edição no Firestore.
+         * @param {Event} e - O evento de envio do formulário.
+         */
+        logForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            loadingOverlay.classList.remove('hidden');
+
+            const date = logDateInput.value;
+            const topics = logTopicsInput.value;
+            const activities = logActivitiesInput.value;
+            const discipline = logDisciplineInput.value;
+
+            try {
+                if (editingLogId) {
+                    await updateDoc(doc(db, COLLECTION_PATH, editingLogId), {
+                        date,
+                        topics,
+                        activities,
+                        discipline,
+                    });
+                    console.log("Documento atualizado com sucesso!");
+                } else {
+                    await addDoc(collection(db, COLLECTION_PATH), {
+                        userId,
+                        date,
+                        topics,
+                        activities,
+                        discipline,
+                        timestamp: serverTimestamp()
+                    });
+                    console.log("Novo documento adicionado com sucesso!");
+                }
+                resetForm();
+            } catch (e) {
+                console.error("Erro ao salvar documento: ", e);
+            } finally {
+                loadingOverlay.classList.add('hidden');
+            }
+        });
+
+        /**
+         * Manipula o clique nos botões de exclusão e edição.
+         * @param {Event} e - O evento de clique.
+         */
+        logList.addEventListener('click', async (e) => {
+            const deleteBtn = e.target.closest('.delete-btn');
+            const editBtn = e.target.closest('.edit-btn');
+
+            if (deleteBtn) {
+                const logId = deleteBtn.dataset.id;
+                loadingOverlay.classList.remove('hidden');
+                try {
+                    await deleteDoc(doc(db, COLLECTION_PATH, logId));
+                    console.log("Documento removido com sucesso!");
+                } catch (e) {
+                    console.error("Erro ao remover documento: ", e);
+                } finally {
+                    loadingOverlay.classList.add('hidden');
+                }
+            } else if (editBtn) {
+                const logId = editBtn.dataset.id;
+                loadingOverlay.classList.remove('hidden');
+                try {
+                    const logRef = doc(db, COLLECTION_PATH, logId);
+                    const docSnap = await getDoc(logRef); // Usando getDoc em vez de getDocs
+                    
+                    if (docSnap.exists()) {
+                        const logData = docSnap.data();
+                        
+                        logDisciplineInput.value = logData.discipline;
+                        logDateInput.value = logData.date;
+                        logTopicsInput.value = logData.topics;
+                        logActivitiesInput.value = logData.activities;
+                        editingLogId = logId;
+                        submitBtn.textContent = "Salvar Edição";
+                        cancelBtn.classList.remove('hidden');
+                    } else {
+                        console.error("Documento para edição não encontrado.");
+                    }
+
+                } catch (e) {
+                    console.error("Erro ao carregar dados para edição:", e);
+                } finally {
+                    loadingOverlay.classList.add('hidden');
+                }
+            }
+        });
+
+        /**
+         * Reseta o formulário e o estado de edição.
+         */
+        function resetForm() {
+            logForm.reset();
+            editingLogId = null;
+            submitBtn.textContent = "Salvar Registro";
+            cancelBtn.classList.add('hidden');
+        }
+
+        cancelBtn.addEventListener('click', resetForm);
+        teacherModeBtn.addEventListener('click', () => toggleView('teacher'));
+        studentModeBtn.addEventListener('click', () => toggleView('student'));
+        
+        disciplineFilter.addEventListener('change', (e) => {
+            const selectedDiscipline = e.target.value;
+            const disciplineFilterValue = selectedDiscipline === "" ? null : selectedDiscipline;
+            setupFirestoreListener({ discipline: disciplineFilterValue });
+        });
+
+        window.onload = initializeFirebase;
+    </script>
+</body>
+</html>
